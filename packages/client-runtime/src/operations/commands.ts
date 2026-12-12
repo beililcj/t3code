@@ -14,6 +14,7 @@ import {
   type ModelSelection,
   type NodeId,
   type OrchestrationV2Command,
+  type SettledDelegateArchive,
   type OrchestrationV2CreationSource,
   type OrchestrationV2GetThreadProjectionInput,
   type PlanId,
@@ -115,7 +116,9 @@ export interface DeleteThreadInput extends ThreadCommandInput {
   /** The server deletes only a thread with no runs and no messages. */
   readonly onlyIfUnused?: boolean;
 }
-export type ArchiveThreadInput = ThreadCommandInput;
+export interface ArchiveThreadInput extends ThreadCommandInput {
+  readonly expectedSettledDelegate?: SettledDelegateArchive;
+}
 export type UnarchiveThreadInput = ThreadCommandInput;
 export type SettleThreadInput = ThreadCommandInput;
 
@@ -584,7 +587,6 @@ export const createThread = Effect.fn("EnvironmentCommands.createThread")(functi
 
 function simpleThreadCommand(
   type:
-    | "thread.archive"
     | "thread.unarchive"
     | "thread.settle"
     | "thread.pin"
@@ -650,7 +652,14 @@ export const resolveGuestMessage = Effect.fn("EnvironmentCommands.resolveGuestMe
 export const archiveThread = Effect.fn("EnvironmentCommands.archiveThread")(function* (
   input: ArchiveThreadInput,
 ) {
-  return yield* simpleThreadCommand("thread.archive", input);
+  return yield* dispatch({
+    type: "thread.archive",
+    commandId: yield* allocateCommandId(input),
+    threadId: input.threadId,
+    ...(input.expectedSettledDelegate === undefined
+      ? {}
+      : { expectedSettledDelegate: input.expectedSettledDelegate }),
+  });
 });
 
 export const unarchiveThread = Effect.fn("EnvironmentCommands.unarchiveThread")(function* (

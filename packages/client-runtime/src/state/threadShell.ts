@@ -12,11 +12,13 @@ import type {
 import {
   isListedThreadLineage,
   isProviderNativeSubagentThread,
+  settledDelegateArchive,
+  type SettledDelegateArchive,
   type OrchestrationV2ThreadShell,
 } from "@t3tools/contracts";
 import { backgroundWorkNeedsUserAction } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import * as DateTime from "effect/DateTime";
-import { AsyncResult, Atom } from "effect/reactivity";
+import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity";
 import { sameData } from "./sameData.ts";
 
 import type { EnvironmentThreadShell, PendingSubagentRequest } from "./models.ts";
@@ -1177,7 +1179,43 @@ export function createEnvironmentThreadShellAtoms(input: {
     }).pipe(Atom.withLabel(`environment-descendant-subagents:${key}`));
   });
 
+  // Read on demand, before removing the parent from navigation. A cached offline
+  // shell is useful for browsing but must not supply a batch of archive targets.
+  function settledRemoteDelegates(
+    registry: AtomRegistry.AtomRegistry,
+    parent: ScopedThreadRef,
+    canArchive: (id: EnvironmentId) => boolean,
+  ) {
+    const targets: Array<{
+      environmentId: EnvironmentId;
+      input: { threadId: ThreadId; expectedSettledDelegate: SettledDelegateArchive };
+    }> = [];
+    for (const environmentId of enabledEnvironmentIds(registry.get(input.catalogValueAtom))) {
+      if (
+        environmentId === parent.environmentId ||
+        registry.get(input.connectionPhaseAtom(environmentId)) !== "connected" ||
+        registry.get(input.shellStateAtom(environmentId)).status !== "live" ||
+        !canArchive(environmentId)
+      )
+        continue;
+      for (const thread of registry.get(environmentThreadsAtom(environmentId))) {
+        const expectedSettledDelegate = settledDelegateArchive(thread, parent);
+        if (expectedSettledDelegate === null) continue;
+        const key = threadKey({ environmentId, threadId: thread.id });
+        if (
+          registry.get(hiddenThreadKeysAtom).has(key) ||
+          registry.get(remoteWorkAtom).has(key) ||
+          registry.get(pendingSubagentRequestsAtom(environmentId)).has(thread.id)
+        )
+          continue;
+        targets.push({ environmentId, input: { threadId: thread.id, expectedSettledDelegate } });
+      }
+    }
+    return targets;
+  }
+
   return {
+    settledRemoteDelegates,
     environmentThreadsAtom,
     environmentThreadIndexAtom,
     environmentThreadRefsAtom,

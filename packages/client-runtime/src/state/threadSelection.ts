@@ -1,8 +1,79 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import {
+  AuthOrchestrationOperateScope,
+  type EnvironmentId,
+  type ScopedThreadRef,
+  type ServerConfig,
+} from "@t3tools/contracts";
+import type { Atom, AtomRegistry } from "effect/reactivity";
+import { msg, type M } from "gt-i18n";
 
+import { threadKey } from "./entities.ts";
 import { threadRuntimeCanArchive } from "./models.ts";
 import type { EnvironmentThreadShell } from "./shell.ts";
+import type { createEnvironmentThreadShellAtoms } from "./threadShell.ts";
 import { canSnooze, effectiveSnoozed } from "./threadSettled.ts";
+
+type DelegateSelector = ReturnType<
+  typeof createEnvironmentThreadShellAtoms
+>["settledRemoteDelegates"];
+
+/** Capture the candidates while the parent is visible. Only ask once its own archive succeeds. */
+export function prepareDelegateArchive(options: {
+  parent: EnvironmentThreadShell;
+  registry: AtomRegistry.AtomRegistry;
+  configs: Atom.Atom<ReadonlyMap<EnvironmentId, ServerConfig>>;
+  hasScope: (id: EnvironmentId, scope: typeof AuthOrchestrationOperateScope) => boolean;
+  select: DelegateSelector;
+  refreshArchive?: (environmentId: EnvironmentId) => void;
+  m: M;
+}) {
+  const { parent, registry, configs, hasScope, select, m } = options;
+  // An older server would ignore the precondition and archive an active task.
+  const supported = (id: EnvironmentId) =>
+    registry.get(configs).get(id)?.environment.capabilities.settledDelegateArchive === true &&
+    hasScope(id, AuthOrchestrationOperateScope);
+  const ref = { environmentId: parent.environmentId, threadId: parent.id };
+  const targets = select(registry, ref, supported);
+  if (targets.length === 0) return null;
+  return {
+    question: m(msg`Also archive settled tasks on other machines (${{ count: targets.length }})?`),
+    detail: m(
+      msg`“${{ title: parent.title }}” is archived. Only tasks it delegated directly to connected machines are included.`,
+    ),
+    async run(
+      archive: (
+        target: (typeof targets)[number],
+      ) => Promise<{ readonly _tag: "Success" | "Failure" }>,
+      onArchived: (ref: ScopedThreadRef) => void,
+    ) {
+      const current = new Set(
+        select(registry, ref, supported).map(({ environmentId, input }) =>
+          threadKey({ environmentId, threadId: input.threadId }),
+        ),
+      );
+      const results = await Promise.allSettled(
+        targets.map(async (target) => {
+          const { environmentId, input } = target;
+          const child = { environmentId, threadId: input.threadId };
+          if (!current.has(threadKey(child))) return null;
+          const result = await archive(target);
+          return result._tag === "Success" ? child : null;
+        }),
+      );
+      const archived = results.flatMap((result) =>
+        result.status === "fulfilled" && result.value !== null ? [result.value] : [],
+      );
+      for (const child of archived) onArchived(child);
+      for (const id of new Set(archived.map((child) => child.environmentId))) {
+        options.refreshArchive?.(id);
+      }
+      const count = targets.length - archived.length;
+      return count === 0
+        ? null
+        : m(msg`Some remote tasks were skipped (${{ count }}). Check their status and connection.`);
+    },
+  };
+}
 
 export type ThreadSelectionState =
   | { readonly active: false }

@@ -8016,6 +8016,17 @@
   "983f531acc51c3c2": "Varför får jag den här frågan?",
   "2f74dfe54d8347e3": "Full åtkomst hoppar över godkännanden, men en fråga-regel i agentens egna inställningar matchar den här åtgärden, så den frågar ändå. Ta bort eller begränsa regeln för att slippa de här frågorna.",
   "ec72bcb7a2beb08b": "Full åtkomst hoppar över godkännanden, men agenten stannar ändå för några egna säkerhetskontroller som ingen inställning kan hoppa över, till exempel en radering vars sökväg den inte kan verifiera. T3 Code kan inte stänga av dem, så kontrollera begäran och godkänn den om den är vad du väntar dig.",
+  "efe7640c09e53161": ["Arkivera även klara uppgifter på andra datorer (", ["count"], ")?"],
+  "eef618bcbe684f01": [
+    "”",
+    ["title"],
+    "” har arkiverats. Endast uppgifter som tråden delegerade direkt till anslutna datorer ingår."
+  ],
+  "ec227e8df70c9281": [
+    "Vissa fjärruppgifter hoppades över (",
+    ["count"],
+    "). Kontrollera deras status och anslutningen."
+  ],
   "1c7d050a23500052": [
     [
       "count",

@@ -2725,6 +2725,45 @@ export const OrchestrationV2ThreadShell = Schema.Struct({
 });
 export type OrchestrationV2ThreadShell = typeof OrchestrationV2ThreadShell.Type;
 
+export const SettledDelegateArchive = Schema.Struct({
+  environmentId: EnvironmentId,
+  threadId: ThreadId,
+  latestRunId: RunId,
+  settledAt: Schema.DateTimeUtc,
+});
+export type SettledDelegateArchive = typeof SettledDelegateArchive.Type;
+
+/** The client previews this set. The destination checks it again inside the archive command. */
+export function settledDelegateArchive(
+  thread: OrchestrationV2ThreadShell,
+  parent: Pick<OrchestrationV2DelegatedFrom, "environmentId" | "threadId">,
+): SettledDelegateArchive | null {
+  if (
+    thread.delegatedFrom?.environmentId !== parent.environmentId ||
+    thread.delegatedFrom.threadId !== parent.threadId ||
+    thread.lineage.relationshipToParent !== null ||
+    thread.forkedFrom !== null ||
+    thread.archivedAt !== null ||
+    thread.settledOverride !== "settled" ||
+    thread.settledAt === null ||
+    thread.status !== "completed" ||
+    thread.latestRunId === null ||
+    thread.activeRunId !== null ||
+    isLiveSubagentShell(thread) ||
+    (thread.runningSubagentCount ?? 0) > 0 ||
+    (thread.pendingGuestMessageCount ?? 0) > 0 ||
+    thread.hasActionableProposedPlan ||
+    thread.handoff != null
+  )
+    return null;
+  return {
+    environmentId: parent.environmentId,
+    threadId: parent.threadId,
+    latestRunId: thread.latestRunId,
+    settledAt: thread.settledAt,
+  };
+}
+
 export const OrchestrationV2ThreadShellPatch = Schema.Struct({
   createdBy: Schema.optionalKey(OrchestrationV2ThreadShell.fields.createdBy),
   creationSource: Schema.optionalKey(OrchestrationV2ThreadShell.fields.creationSource),
@@ -3750,6 +3789,7 @@ export const OrchestrationV2Command = Schema.Union([
     type: Schema.Literal("thread.archive"),
     commandId: CommandId,
     threadId: ThreadId,
+    expectedSettledDelegate: Schema.optional(SettledDelegateArchive),
   }),
   Schema.Struct({
     type: Schema.Literal("thread.guest-share.close"),

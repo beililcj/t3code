@@ -63,6 +63,7 @@ import {
   type OrchestrationV2Run,
   type OrchestrationV2RunAttempt,
   type OrchestrationV2ThreadShell,
+  settledDelegateArchive,
   type OrchestrationV2ThreadShellSnapshot,
   type OrchestrationV2StoredEvent,
   type OrchestrationV2Subagent,
@@ -4987,6 +4988,24 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       });
     }
     if (command.type === "thread.archive") {
+      const expected = command.expectedSettledDelegate;
+      if (expected !== undefined) {
+        const shell = yield* projectionStore
+          .getThreadShell(command.threadId)
+          .pipe(mapDispatchError(command));
+        const current = shell === null ? null : settledDelegateArchive(shell, expected);
+        if (
+          current === null ||
+          current.latestRunId !== expected.latestRunId ||
+          DateTime.toEpochMillis(current.settledAt) !== DateTime.toEpochMillis(expected.settledAt)
+        ) {
+          return yield* new OrchestratorDispatchError({
+            commandId: command.commandId,
+            commandType: command.type,
+            cause: "The delegated task changed before it could be archived.",
+          });
+        }
+      }
       const records = yield* projectionStore
         .getThreadRecords(command.threadId, ["subagents"])
         .pipe(mapDispatchError(command));

@@ -3,6 +3,7 @@ import { threadRuntimeCanArchive } from "@t3tools/client-runtime/state/models";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { getThreadListV2OrderedSection } from "@t3tools/client-runtime/state/thread-list";
+import { prepareDelegateArchive } from "@t3tools/client-runtime/state/thread-selection";
 import {
   createPendingThreadOrder,
   createThreadMovePlanner,
@@ -342,8 +343,39 @@ function offerBulkUndo(
   });
 }
 
-export function archiveThread(thread: Thread) {
-  return executeAction("archive", liveThread(thread));
+export async function archiveThread(input: Thread) {
+  const thread = liveThread(input);
+  const delegates = prepareDelegateArchive({
+    parent: thread,
+    registry: appAtomRegistry,
+    configs: environmentServerConfigsAtom,
+    hasScope: readEnvironmentScope,
+    select: environmentThreadShells.settledRemoteDelegates,
+    m,
+  });
+  const archived = await executeAction("archive", thread);
+  if (
+    archived &&
+    delegates &&
+    (await confirm({
+      title: delegates.question,
+      message: delegates.detail,
+      confirmText: m(msg("Archive")),
+    }))
+  ) {
+    const failure = await delegates.run(
+      (target) =>
+        runAtomCommand(appAtomRegistry, threadEnvironment.archive, target, {
+          reportFailure: false,
+        }),
+      ({ environmentId, threadId }) => {
+        const key = threadKey({ environmentId, id: threadId });
+        for (const kind of ["settle", "snooze", "pin"]) ThreadUndo.invalidate(kind, key);
+      },
+    );
+    if (failure) alert(m(ACTION_FAILURE_TITLES.archive), failure);
+  }
+  return archived;
 }
 
 export async function confirmDeleteThread(thread: Thread) {

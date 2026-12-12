@@ -4342,6 +4342,21 @@
   "983f531acc51c3c2": "Dlaczego dostaję to pytanie?",
   "2f74dfe54d8347e3": "Pełny dostęp pomija zatwierdzenia, ale reguła pytania we własnych ustawieniach agenta pasuje do tej akcji, więc nadal pyta. Usuń lub zawęź tę regułę, aby te monity zniknęły.",
   "ec72bcb7a2beb08b": "Pełny dostęp pomija zatwierdzenia, ale agent nadal zatrzymuje się na kilka własnych sprawdzeń bezpieczeństwa, których żadne ustawienie nie może pominąć, na przykład usunięcie, którego ścieżki nie może zweryfikować. T3 Code nie może ich wyłączyć, więc sprawdź żądanie i zatwierdź je, jeśli jest takie, jakiego się spodziewasz.",
+  "efe7640c09e53161": [
+    "Zarchiwizować również zakończone zadania na innych komputerach (",
+    ["count"],
+    ")?"
+  ],
+  "eef618bcbe684f01": [
+    "Zarchiwizowano „",
+    ["title"],
+    "”. Uwzględniono tylko zadania zlecone bezpośrednio z tego wątku połączonym komputerom."
+  ],
+  "ec227e8df70c9281": [
+    "Pominięto niektóre zadania zdalne (",
+    ["count"],
+    "). Sprawdź ich stan i połączenie."
+  ],
   "1c7d050a23500052": [
     [
       "count",

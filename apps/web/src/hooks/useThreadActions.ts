@@ -32,7 +32,8 @@ import { environmentServerConfigsAtom } from "../state/server";
 import { isScratchProject } from "@t3tools/client-runtime/state/projects";
 import { orchestrationEnvironment } from "../state/orchestration";
 import { projectEnvironment } from "../state/projects";
-import { threadEnvironment } from "../state/threads";
+import { environmentThreadShells, threadEnvironment } from "../state/threads";
+import { prepareDelegateArchive } from "@t3tools/client-runtime/state/thread-selection";
 import { vcsEnvironment } from "../state/vcs";
 import { useNewThreadHandler } from "./useHandleNewThread";
 import {
@@ -442,6 +443,15 @@ export function useThreadActions() {
       );
     }
 
+    const delegates = prepareDelegateArchive({
+      parent: thread,
+      registry: appAtomRegistry,
+      configs: environmentServerConfigsAtom,
+      hasScope: readEnvironmentScope,
+      select: environmentThreadShells.settledRemoteDelegates,
+      refreshArchive: refreshArchivedThreadsForEnvironment,
+      m,
+    });
     const currentRouteThreadRef = getCurrentRouteThreadRef();
     const shouldNavigateToDraft =
       currentRouteThreadRef?.threadId === threadRef.threadId &&
@@ -468,6 +478,26 @@ export function useThreadActions() {
     }
     refreshArchivedThreadsForEnvironment(threadRef.environmentId);
     opts.onArchived?.();
+    const api = delegates && readLocalApi();
+    if (delegates && api) {
+      const location = router.state.location.href;
+      const confirmed = await settlePromise(() =>
+        api.dialogs.confirm([delegates.question, delegates.detail].join("\n")),
+      );
+      if (confirmed._tag === "Success" && confirmed.value && action.isCurrent()) {
+        const failure = await delegates.run(archiveThreadMutation, (child) => {
+          expireThreadUndos(child, LIST_PLACEMENT_UNDO_KINDS);
+          showThreadUndoNotice({
+            action: "Archived",
+            claim: ThreadUndo.begin("archive", scopedThreadKey(child)),
+            undo: () => unarchiveThread(child),
+            failureTitle: m(msg("Failed to undo archive")),
+          });
+        });
+        if (failure) toastManager.add(stackedThreadToast({ type: "warning", title: failure }));
+      }
+      navigatedDuringArchive ||= router.state.location.href !== location;
+    }
     showThreadUndoNotice({
       action: "Archived",
       claim: action,

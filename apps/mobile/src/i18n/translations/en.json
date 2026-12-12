@@ -7938,6 +7938,17 @@
   "983f531acc51c3c2": "Why am I being asked this?",
   "2f74dfe54d8347e3": "Full access skips approvals, but an ask rule in the agent's own settings matches this action, so it still asks. Remove or narrow that rule to stop these prompts.",
   "ec72bcb7a2beb08b": "Full access skips approvals, but the agent still stops for a few safety checks of its own that no setting can skip, such as a delete whose path it can't verify. T3 Code can't turn these off, so check the request and approve it if it's what you expect.",
+  "efe7640c09e53161": ["Also archive settled tasks on other machines (", ["count"], ")?"],
+  "eef618bcbe684f01": [
+    "“",
+    ["title"],
+    "” is archived. Only tasks it delegated directly to connected machines are included."
+  ],
+  "ec227e8df70c9281": [
+    "Some remote tasks were skipped (",
+    ["count"],
+    "). Check their status and connection."
+  ],
   "1c7d050a23500052": [
     [
       "count",

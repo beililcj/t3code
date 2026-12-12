@@ -1,8 +1,10 @@
-import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, RunId, ThreadId } from "@t3tools/contracts";
+import * as DateTime from "effect/DateTime";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { useThreadActions } from "./useThreadActions";
-import { threadEnvironment } from "../state/threads";
+import { environmentThreadShells, threadEnvironment } from "../state/threads";
+import * as LocalApi from "../localApi";
 import { toastManager } from "../components/ui/toast";
 import { useThreadUndoNotice } from "./showThreadUndoNotice";
 import { announce } from "../lib/announce";
@@ -166,6 +168,41 @@ describe("unpin Undo", () => {
 });
 
 describe("archive Undo", () => {
+  it("only restores the parent and the remote tasks that actually archived", async () => {
+    const environmentId = EnvironmentId.make("remote");
+    const children = ["one", "two", "three"].map((id) => ({
+      environmentId,
+      input: {
+        threadId: ThreadId.make(id),
+        expectedSettledDelegate: {
+          ...target,
+          settledAt: DateTime.makeUnsafe(0),
+          latestRunId: RunId.make(id),
+        },
+      },
+    }));
+    const select = vi
+      .spyOn(environmentThreadShells, "settledRemoteDelegates")
+      .mockReturnValueOnce(children)
+      .mockReturnValueOnce(children.slice(0, 2));
+    const api = LocalApi.createLocalApi();
+    vi.spyOn(LocalApi, "readLocalApi").mockReturnValue(api);
+    const confirm = vi.spyOn(api.dialogs, "confirm").mockResolvedValue(true);
+    const warning = vi.spyOn(toastManager, "add").mockReturnValue("toast");
+    commands.archive
+      .mockResolvedValueOnce({ _tag: "Success" })
+      .mockResolvedValueOnce({ _tag: "Failure" });
+    await useThreadActions().archiveThread(target);
+    expect(select).toHaveBeenCalledTimes(2);
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining("3"));
+    expect(commands.archive.mock.calls.slice(1)).toEqual([[children[0]], [children[1]]]);
+    expect(warning).toHaveBeenCalledWith(expect.objectContaining({ type: "warning" }));
+    expect(useThreadUndoNotice.getState().notice?.count).toBe(2);
+    await currentUndo()();
+    expect(commands.unarchive).toHaveBeenCalledTimes(2);
+    expect(commands.unarchive).toHaveBeenCalledWith({ environmentId, input: { threadId: "two" } });
+  });
+
   it.each([{ name: "returns to the thread when archiving left it", leaves: false }])(
     "unarchives and $name",
     async ({ leaves }) => {

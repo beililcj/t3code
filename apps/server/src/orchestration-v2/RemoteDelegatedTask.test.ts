@@ -5,6 +5,7 @@ import {
   EventId,
   MessageId,
   NodeId,
+  type OrchestrationV2DelegatedFrom,
   ProjectId,
   ProviderDriverKind,
   ProviderInstanceId,
@@ -79,8 +80,7 @@ const layerTest = Layer.mergeAll(
   layerOffers,
 );
 
-/** A parent thread whose run is live, as when its agent calls delegate_task. */
-const seedLiveParent = (name: string) =>
+const seedThread = (name: string, delegatedFrom?: OrchestrationV2DelegatedFrom) =>
   Effect.gen(function* () {
     const orchestrator = yield* Orchestrator.OrchestratorV2;
     const sink = yield* EventSink.EventSinkV2;
@@ -97,6 +97,9 @@ const seedLiveParent = (name: string) =>
       threadId,
       projectId: ProjectId.make("project:remote-delegated-task"),
       title: "Parent",
+      ...(delegatedFrom
+        ? { delegatedFrom, linkOrigin: { sessionId: "link", label: "Office" } }
+        : {}),
       modelSelection,
       runtimeMode: "full-access",
       interactionMode: "default",
@@ -147,7 +150,7 @@ const seedLiveParent = (name: string) =>
             parentNodeId: null,
             rootNodeId,
             kind: "root_turn",
-            status: "running",
+            status: delegatedFrom ? "completed" : "running",
             countsForRun: true,
             providerThreadId,
             providerTurnId: null,
@@ -155,7 +158,7 @@ const seedLiveParent = (name: string) =>
             runtimeRequestId: null,
             checkpointScopeId: null,
             startedAt: now,
-            completedAt: null,
+            completedAt: delegatedFrom ? now : null,
           },
         },
         {
@@ -176,10 +179,10 @@ const seedLiveParent = (name: string) =>
             userMessageId: MessageId.make(`message:seed-user:${name}`),
             rootNodeId,
             activeAttemptId: null,
-            status: "running",
+            status: delegatedFrom ? "completed" : "running",
             requestedAt: now,
             startedAt: now,
-            completedAt: null,
+            completedAt: delegatedFrom ? now : null,
             checkpointId: null,
             contextHandoffId: null,
           },
@@ -196,10 +199,53 @@ const remoteChild = {
 };
 
 it.layer(layerTest)("a delegated task in a linked environment", (it) => {
+  it.effect("archives only the confirmed settlement of the same remote parent's task", () =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const parent = {
+        environmentId: EnvironmentId.make("office"),
+        threadId: ThreadId.make("parent"),
+        title: "Parent",
+      };
+      const { threadId, runId } = yield* seedThread("settled-delegate", parent);
+      const settledAt = yield* DateTime.now;
+      yield* orchestrator.dispatch({
+        type: "thread.settle",
+        threadId,
+        commandId: CommandId.make("settle"),
+        settledAt,
+      });
+      const expected = {
+        environmentId: parent.environmentId,
+        threadId: parent.threadId,
+        latestRunId: runId,
+        settledAt,
+      };
+      const archive = (id: string, expectedSettledDelegate: typeof expected) =>
+        orchestrator.dispatch({
+          type: "thread.archive",
+          threadId,
+          commandId: CommandId.make(id),
+          expectedSettledDelegate,
+        });
+      yield* archive("wrong-parent", {
+        ...expected,
+        environmentId: EnvironmentId.make("elsewhere"),
+      }).pipe(Effect.flip);
+      yield* archive("stale", {
+        ...expected,
+        settledAt: DateTime.subtract(settledAt, { seconds: 1 }),
+      }).pipe(Effect.flip);
+      assert.isNull((yield* orchestrator.getThreadShell(threadId))?.archivedAt);
+      yield* archive("confirmed", expected);
+      assert.isNotNull((yield* orchestrator.getThreadShell(threadId))?.archivedAt);
+    }),
+  );
+
   it.effect("is recorded on its parent without a child thread here, once", () =>
     Effect.gen(function* () {
       const orchestrator = yield* Orchestrator.OrchestratorV2;
-      const parent = yield* seedLiveParent("records");
+      const parent = yield* seedThread("records");
       const request = {
         type: "delegated_task.remote.request" as const,
         commandId: CommandId.make("command:remote-delegate:records"),
@@ -225,7 +271,7 @@ it.layer(layerTest)("a delegated task in a linked environment", (it) => {
       assert.deepEqual(item?.type === "subagent" ? item.remoteChild : undefined, remoteChild);
       // No thread was created here for the child.
       assert.equal(yield* orchestrator.getThreadShell(remoteChild.threadId), null);
-      const other = yield* seedLiveParent("records-no-task");
+      const other = yield* seedThread("records-no-task");
       const index = yield* (yield* ProjectionStore.ProjectionStoreV2).listActiveShellIndex();
       assert.isTrue(index.find((entry) => entry.id === parent.threadId)?.hasRemoteTasks);
       assert.isFalse(index.find((entry) => entry.id === other.threadId)?.hasRemoteTasks);
@@ -242,7 +288,7 @@ it.layer(layerTest)("a delegated task in a linked environment", (it) => {
   it.effect("wakes its parent with the result when it completes there", () =>
     Effect.gen(function* () {
       const orchestrator = yield* Orchestrator.OrchestratorV2;
-      const parent = yield* seedLiveParent("completes");
+      const parent = yield* seedThread("completes");
       const recorded = yield* orchestrator.dispatch({
         type: "delegated_task.remote.request",
         commandId: CommandId.make("command:remote-delegate:completes"),

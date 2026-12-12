@@ -4,6 +4,7 @@ import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell
 import * as ThreadUndo from "@t3tools/client-runtime/state/thread-undo";
 import { showThreadUndoNotice } from "./thread-undo-notice";
 import { canSnooze } from "@t3tools/client-runtime/state/thread-settled";
+import { prepareDelegateArchive } from "@t3tools/client-runtime/state/thread-selection";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
 import * as Haptics from "expo-haptics";
@@ -331,7 +332,33 @@ export function useThreadListActions(): {
   const titleRegenerationInFlightThreadKeys = useRef(new Set<string>());
   const bulkDeleteInFlight = useRef(false);
 
-  const archiveThread = (thread: EnvironmentThreadShell) => executeAction("archive", thread);
+  const archiveThread = async (thread: EnvironmentThreadShell) => {
+    const delegates = prepareDelegateArchive({
+      parent: thread,
+      registry: appAtomRegistry,
+      configs: environmentServerConfigsAtom,
+      hasScope: readEnvironmentScope,
+      select: environmentThreadShells.settledRemoteDelegates,
+      refreshArchive: refreshArchivedThreadsForEnvironment,
+      m,
+    });
+    const archived = await executeAction("archive", thread);
+    if (archived && delegates) {
+      Dialog.confirm({
+        title: delegates.question,
+        message: delegates.detail,
+        confirmText: m(msg("Archive")),
+        onConfirm: async () => {
+          const failure = await delegates.run(archiveMutation, ({ environmentId, threadId }) => {
+            const key = scopedThreadKey(environmentId, threadId);
+            for (const kind of ["settle", "snooze", "pin"]) ThreadUndo.invalidate(kind, key);
+          });
+          if (failure) Dialog.alert(actionFailureTitle("archive"), failure);
+        },
+      });
+    }
+    return archived;
+  };
   const runUndoPlan = async (
     thread: EnvironmentThreadShell,
     action: "Settled" | "Snoozed" | "Unpinned",

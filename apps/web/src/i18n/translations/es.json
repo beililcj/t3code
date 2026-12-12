@@ -3660,6 +3660,21 @@
   "983f531acc51c3c2": "¿Por qué se me pregunta esto?",
   "2f74dfe54d8347e3": "El acceso completo omite las aprobaciones, pero una regla de preguntar en los ajustes del propio agente coincide con esta acción, así que sigue preguntando. Quita o restringe esa regla para dejar de ver estas solicitudes.",
   "ec72bcb7a2beb08b": "El acceso completo omite las aprobaciones, pero el agente sigue deteniéndose en algunas comprobaciones de seguridad propias que ningún ajuste puede omitir, como una eliminación cuya ruta no puede verificar. T3 Code no puede desactivarlas, así que revisa la solicitud y apruébala si es lo que esperas.",
+  "efe7640c09e53161": [
+    "¿Archivar también las tareas finalizadas en otros equipos (",
+    ["count"],
+    ")?"
+  ],
+  "eef618bcbe684f01": [
+    "«",
+    ["title"],
+    "» se ha archivado. Solo se incluyen las tareas que delegó directamente en equipos conectados."
+  ],
+  "ec227e8df70c9281": [
+    "Se omitieron algunas tareas remotas (",
+    ["count"],
+    "). Comprueba su estado y la conexión."
+  ],
   "1c7d050a23500052": [
     [
       "count",

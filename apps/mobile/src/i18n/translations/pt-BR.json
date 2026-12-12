@@ -8083,6 +8083,21 @@
   "983f531acc51c3c2": "Por que estou recebendo esta pergunta?",
   "2f74dfe54d8347e3": "O acesso total ignora as aprovações, mas uma regra de pergunta nas configurações do próprio agente corresponde a esta ação, então ele ainda pergunta. Remova ou restrinja essa regra para parar esses pedidos.",
   "ec72bcb7a2beb08b": "O acesso total ignora as aprovações, mas o agente ainda para em algumas verificações de segurança próprias que nenhuma configuração ignora, como uma exclusão cujo caminho ele não consegue verificar. O T3 Code não consegue desativá-las, então confira a solicitação e aprove se for o que você espera.",
+  "efe7640c09e53161": [
+    "Arquivar também as tarefas concluídas em outras máquinas (",
+    ["count"],
+    ")?"
+  ],
+  "eef618bcbe684f01": [
+    "A conversa “",
+    ["title"],
+    "” foi arquivada. Só estão incluídas as tarefas delegadas diretamente por ela a máquinas conectadas."
+  ],
+  "ec227e8df70c9281": [
+    "Algumas tarefas remotas foram ignoradas (",
+    ["count"],
+    "). Confira o status e a conexão."
+  ],
   "1c7d050a23500052": [
     [
       "count",

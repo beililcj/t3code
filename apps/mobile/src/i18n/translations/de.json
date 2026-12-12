@@ -8101,6 +8101,21 @@
   "983f531acc51c3c2": "Warum werde ich das gefragt?",
   "2f74dfe54d8347e3": "Vollzugriff überspringt Genehmigungen, aber eine Nachfrageregel in den Einstellungen des Agenten trifft auf diese Aktion zu, daher fragt er trotzdem. Entferne diese Regel oder schränke sie ein, um diese Nachfragen zu beenden.",
   "ec72bcb7a2beb08b": "Vollzugriff überspringt Genehmigungen, aber der Agent hält trotzdem für einige eigene Sicherheitsprüfungen an, die keine Einstellung überspringen kann, etwa beim Löschen eines Pfads, den er nicht prüfen kann. T3 Code kann diese nicht abschalten. Prüfe also die Anfrage und genehmige sie, wenn sie deinen Erwartungen entspricht.",
+  "efe7640c09e53161": [
+    "Erledigte Aufgaben auf anderen Rechnern ebenfalls archivieren (",
+    ["count"],
+    ")?"
+  ],
+  "eef618bcbe684f01": [
+    "„",
+    ["title"],
+    "“ wurde archiviert. Nur direkt an verbundene Rechner delegierte Aufgaben sind enthalten."
+  ],
+  "ec227e8df70c9281": [
+    "Einige Remote-Aufgaben wurden übersprungen (",
+    ["count"],
+    "). Prüfe ihren Status und die Verbindung."
+  ],
   "1c7d050a23500052": [
     [
       "count",

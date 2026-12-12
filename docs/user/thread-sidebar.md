@@ -76,6 +76,8 @@ Enable **Settings → Labs → Boring sidebar (group by project)** on web, deskt
 | **Snooze**  | Defer until later    | Hides until wake time (thread keeps working in the background). Wakes early on approvals, questions, errors, or new messages.                  |
 | **Archive** | Out of the way       | Leaves sidebar and search; lives in **Settings → Archive**. Refuses new messages (including from agents and scheduled tasks) until unarchived. |
 
+When you archive a single thread, you can also archive its completed, settled tasks on other machines. The prompt appears after the thread is archived and only includes direct delegates on connected machines that support this action and let you change threads. Cancel to leave those tasks alone. Running tasks, tasks waiting for you, and forks stay separate. You can restore each archived thread in **Settings → Archive**.
+
 > Tip: If a scheduled task targets a thread, settle it instead of archiving—archiving causes scheduled runs to fail.
 
 ### Settlement rules and hooks

@@ -725,6 +725,79 @@ describe("v2 thread shell lists", () => {
     registry.dispose();
   });
 
+  it("offers only settled direct delegates from live, writable machines", () => {
+    const { registry, threads, snapshotAtom, connectionPhaseAtom, shellStateAtom } = makeHarness([
+      environmentId,
+      remoteEnvironmentId,
+    ]);
+    const parent = { environmentId, threadId: v2ThreadShell.id };
+    const task = {
+      ...v2ThreadShell,
+      id: ThreadId.make("task"),
+      delegatedFrom: { ...parent, title: "Original title" },
+      status: "completed",
+      latestRunId: RunId.make("completed"),
+      settledOverride: "settled",
+      settledAt: v2Now,
+    } satisfies OrchestrationV2ThreadShell;
+    registry.set(snapshotAtom(remoteEnvironmentId), {
+      ...v2ShellSnapshot,
+      threads: [
+        task,
+        { ...task, id: ThreadId.make("active"), settledOverride: "active" },
+        { ...task, id: ThreadId.make("running"), activityRunStatus: "running" },
+        { ...task, id: ThreadId.make("queued"), status: "queued" },
+        { ...task, id: ThreadId.make("waiting"), status: "waiting" },
+        {
+          ...task,
+          id: ThreadId.make("input"),
+          pendingRuntimeRequest: {
+            id: RuntimeRequestId.make("request"),
+            kind: "command",
+            createdAt: v2Now,
+          },
+        },
+        { ...task, id: ThreadId.make("plan"), hasActionableProposedPlan: true },
+        { ...task, id: ThreadId.make("archived"), archivedAt: v2Now },
+        {
+          ...task,
+          id: ThreadId.make("fork"),
+          lineage: {
+            ...task.lineage,
+            relationshipToParent: "fork",
+            parentThreadId: parent.threadId,
+          },
+        },
+        {
+          ...task,
+          id: ThreadId.make("other"),
+          delegatedFrom: {
+            ...task.delegatedFrom,
+            environmentId: EnvironmentId.make("other"),
+          },
+        },
+      ],
+    });
+    const select = (allowed = true) =>
+      threads.settledRemoteDelegates(registry, parent, () => allowed);
+    expect(select()).toEqual([
+      {
+        environmentId: remoteEnvironmentId,
+        input: {
+          threadId: task.id,
+          expectedSettledDelegate: { ...parent, latestRunId: task.latestRunId, settledAt: v2Now },
+        },
+      },
+    ]);
+    expect(select(false)).toEqual([]);
+    registry.set(connectionPhaseAtom(remoteEnvironmentId), "reconnecting");
+    expect(select()).toEqual([]);
+    registry.set(connectionPhaseAtom(remoteEnvironmentId), "connected");
+    registry.set(shellStateAtom(remoteEnvironmentId), { status: "cached", removedAt: new Map() });
+    expect(select()).toEqual([]);
+    registry.dispose();
+  });
+
   it("lists a task a linked environment runs for a listed thread under that thread", () => {
     const { registry, threads, snapshotAtom, catalogValueAtom } = makeHarness([
       environmentId,
